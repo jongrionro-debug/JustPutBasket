@@ -36,8 +36,8 @@ than relying on an opaque prompt rewrite.
 | Image-module domain models, in-memory stores, ranking pipeline, OpenAI baseline adapter | **Implemented and unit-tested in isolation** | `switch_query/image_module/`; tests use local fakes/in-memory data and do not prove a live service |
 | V1 multimodal retrieval and generation adapter | **Implemented as an experiment** | `switch_query/v1/`; provider calls require credentials and were not exercised during repository verification |
 | V2 document construction, query parsing, tag ranking, index storage, CSV/HTML reports | **Implemented and unit-tested** | `switch_query/v2/` and the preview below |
-| V3 item extraction, query validation, symbolic/dense retrieval, ranking, storage, and CLI helpers | **Implemented and unit-tested except for the Fashionpedia resource blocker below** | `switch_query/v3/` |
-| Fashionpedia conversion | **Partial / currently blocked** | converter and tests exist, but two required mapping JSON resources are not tracked |
+| V3 item extraction, query validation, symbolic/dense retrieval, ranking, storage, and CLI helpers | **Implemented and unit-tested** | `switch_query/v3/` |
+| Fashionpedia conversion | **Conversion logic tested; default resource path incomplete** | tests inject explicit fixture mappings, but the two production mapping JSON resources are not tracked |
 | Original Query -> Reference Feed product flow | **Partial foundation only** | legacy query/retrieval CLIs exist; no JustPutBasket application/session contract exists |
 | Design Baskets, Basket Graph, graph-node pruning | **Planned** | no tracked implementation |
 | Basket-conditioned Generation Run | **Planned** | generation adapters exist, but they are not connected to baskets or a pruned graph snapshot |
@@ -138,22 +138,19 @@ uv run pytest -q
 Verification on 2026-07-29 with Python 3.13 produced:
 
 ```text
-2 failed, 178 passed, 1 skipped
+180 passed, 1 skipped
 ```
 
-The two failures are
-`tests/test_v3_fashionpedia.py::test_convert_fashionpedia_to_v3_documents_writes_expected_documents_and_manifest`
-and
-`tests/test_v3_fashionpedia.py::test_convert_fashionpedia_output_builds_v3_index`.
-Both fail because `switch_query/v3/data/fashionpedia_category_map.json` (and the
-companion attribute map expected by the converter) are absent from the tracked
-repository. The skipped image-resize test requires the optional Pillow
-dependency; install `--extra v1` to run it. These results are reported rather
-than hidden because the default checkout is not yet fully green.
+The Fashionpedia tests pass explicit fixture mappings to isolate and verify the
+conversion logic. The default converter/CLI still expects
+`switch_query/v3/data/fashionpedia_category_map.json` and its companion
+attribute map, which are absent from the tracked repository. The skipped
+image-resize test requires the optional Pillow dependency; install `--extra v1`
+to run it.
 
 No lint or type-check configuration is currently committed. For visibility, an
 ad hoc check with
-`uv run --with mypy mypy switch_query --ignore-missing-imports` reports 138
+`uv run --with mypy mypy switch_query --ignore-missing-imports` reports 136
 errors across 18 files. It is not presented as a passing project gate.
 
 ## Limitations
@@ -180,8 +177,9 @@ repository is not the deployment or application layer for this one.
 ## Next milestone
 
 First, restore and package the reviewed Fashionpedia mapping resources so the
-default test suite is green. Then define the smallest JustPutBasket application
-slice: an Original Query session that exposes retrieved Reference Feed items and
-lets a user create named Design Baskets with explicit source-image provenance.
+default converter is runnable without injected mappings. Then define the
+smallest JustPutBasket application slice: an Original Query session that exposes
+retrieved Reference Feed items and lets a user create named Design Baskets with
+explicit source-image provenance.
 Basket Graph construction, pruning, and generation should remain out of scope
 until that human-controlled evidence path is working and testable.

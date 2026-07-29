@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
+from typing import Any
 from urllib import request
 import zipfile
 
@@ -136,10 +137,20 @@ def convert_fashionpedia_to_v3_documents(
     dataset_root: str = DEFAULT_FASHIONPEDIA_DATASET_ROOT,
     output_path: str = DEFAULT_FASHIONPEDIA_DOCUMENTS_PATH,
     provenance_path: str = DEFAULT_FASHIONPEDIA_PROVENANCE_PATH,
+    category_map: dict[str, str] | None = None,
+    attribute_map: dict[str, dict[str, str]] | None = None,
 ) -> FashionpediaConvertResult:
     root = Path(dataset_root).resolve()
-    category_map = _load_mapping_json("fashionpedia_category_map.json")
-    attribute_map = _load_mapping_json("fashionpedia_attribute_map.json")
+    resolved_category_map: dict[str, str] = (
+        category_map
+        if category_map is not None
+        else _load_mapping_json("fashionpedia_category_map.json")
+    )
+    resolved_attribute_map: dict[str, dict[str, str]] = (
+        attribute_map
+        if attribute_map is not None
+        else _load_mapping_json("fashionpedia_attribute_map.json")
+    )
 
     documents: list[V3ArchiveDocument] = []
     manifest_records: list[dict[str, object]] = []
@@ -200,8 +211,8 @@ def convert_fashionpedia_to_v3_documents(
                     item_index=len(converted_items) + 1,
                     categories_by_id=categories_by_id,
                     attributes_by_id=attributes_by_id,
-                    category_map=category_map,
-                    attribute_map=attribute_map,
+                    category_map=resolved_category_map,
+                    attribute_map=resolved_attribute_map,
                 )
                 if converted is None:
                     dropped_annotation_count += 1
@@ -274,7 +285,7 @@ def _load_annotation_payload(root: Path, *, split: str) -> dict[str, object]:
     return _load_json(path)
 
 
-def _load_mapping_json(file_name: str) -> dict[str, object]:
+def _load_mapping_json(file_name: str) -> Any:
     path = RESOURCE_DIR / file_name
     return json.loads(path.read_text(encoding="utf-8"))
 
