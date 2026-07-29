@@ -1,12 +1,21 @@
 .DS_Store
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .venv/
 __pycache__/
 *.pyc
+*.egg-info/
+build/
+dist/
+.coverage
+htmlcov/
+.env
+.env.*
+!.env.example
 
-data/
-switch_query_v2.egg-info/
+/data/
 
-tmp/
+/tmp/
 personal/*.md
 plan/*.md
