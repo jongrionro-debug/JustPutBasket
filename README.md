@@ -1,134 +1,185 @@
 # JustPutBasket
 
-JustPutBasket is the current product direction for this repository. The target
-workflow is image-first design exploration, not recommendation-first search.
+JustPutBasket explores a human-controlled alternative to one-shot, free-form
+image prompting. A prompt can state an intention, but it does not preserve which
+references a person selected, how those references were grouped, or which visual
+signals the person deliberately kept or removed. The intended product makes
+those decisions explicit and inspectable before generation.
+
+> **Current status:** this repository contains tested tagging, retrieval,
+> ranking, preprocessing, and provider-adapter experiments inherited from the
+> earlier Switch Query work. It does **not** yet contain a JustPutBasket UI, API,
+> Design Basket store, Basket Graph, graph-pruning interaction, end-to-end
+> basket-conditioned generation pipeline, or verified deployment.
+
+## Intended workflow
 
 ```text
-Original Query -> Reference Feed -> Design Baskets -> Basket Graph -> Pruning -> Generation Run
+Original Query
+    -> Reference Feed
+    -> Design Baskets
+    -> Basket Graph
+    -> Graph Node Pruning
+    -> Generation Run
 ```
 
-The repository still contains earlier V1, V2, and V3 search-pipeline
-experiments. Those modules are useful as retrieval and tagging foundations, but
-they should be treated as supporting work for JustPutBasket rather than the
-main product story.
+The design principle is simple: evidence first, explicit human choices second,
+generation last. A user should be able to see the reference evidence, organize
+it into separate design directions, and remove unwanted graph signals rather
+than relying on an opaque prompt rewrite.
 
-## Product Direction
+## Implementation status
 
-JustPutBasket is built around Reference Baskets:
+| Area | Status | Evidence in this repository |
+| --- | --- | --- |
+| Tag inventory, sampling, normalization, and evaluation | **Implemented and unit-tested** | `switch_query/tagging/` and preprocessing tests |
+| Image-module domain models, in-memory stores, ranking pipeline, OpenAI baseline adapter | **Implemented and unit-tested in isolation** | `switch_query/image_module/`; tests use local fakes/in-memory data and do not prove a live service |
+| V1 multimodal retrieval and generation adapter | **Implemented as an experiment** | `switch_query/v1/`; provider calls require credentials and were not exercised during repository verification |
+| V2 document construction, query parsing, tag ranking, index storage, CSV/HTML reports | **Implemented and unit-tested** | `switch_query/v2/` and the preview below |
+| V3 item extraction, query validation, symbolic/dense retrieval, ranking, storage, and CLI helpers | **Implemented and unit-tested** | `switch_query/v3/` |
+| Fashionpedia conversion | **Conversion logic tested; default resource path incomplete** | tests inject explicit fixture mappings, but the two production mapping JSON resources are not tracked |
+| Original Query -> Reference Feed product flow | **Partial foundation only** | legacy query/retrieval CLIs exist; no JustPutBasket application/session contract exists |
+| Design Baskets, Basket Graph, graph-node pruning | **Planned** | no tracked implementation |
+| Basket-conditioned Generation Run | **Planned** | generation adapters exist, but they are not connected to baskets or a pruned graph snapshot |
+| UI, API, deployment | **Planned** | no tracked application entry point or verified deployment URL |
 
-1. A user enters one Original Query.
-2. The system prepares a Reference Feed of visual candidates.
-3. The user collects Reference Images into Design Baskets.
-4. Each Design Basket represents a user-authored visual direction.
-5. A Basket Graph summarizes observed visual attributes and inferred design
-   intent.
-6. The user prunes Graph Nodes by keeping or removing them.
-7. A Generation Run uses the kept graph snapshot to generate basket-specific
-   images.
+### Verified retrieval artifact
 
-## Current Repository Structure
+The image below is an optimized capture of the implemented V2 HTML report. It
+demonstrates ranked archive results and score explanations; it is not a
+JustPutBasket product UI or a hosted demo.
+
+![V2 retrieval preview showing ranked fashion archive results](docs/assets/v2-retrieval-preview.jpg)
+
+## Architecture grounded in the code
+
+```text
+Local image archive
+    -> tagging/preprocessing
+       (inventory, sampling, raw tags, canonical tags)
+    -> V1 / V2 / V3 index builders
+    -> local JSON or in-memory index stores
+    -> query parser + symbolic and/or dense candidate retrieval
+    -> ranker + provenance/explanations
+    -> CSV / JSON / local HTML artifacts
+
+Optional external adapters
+    -> OpenAI tagging/baseline modules
+    -> Luxia query parsing, item extraction, and image-generation adapters
+```
+
+This is currently a set of Python research modules and CLIs, not a running
+multi-service system. V3 accepts a user-uploaded image path in its input model,
+but the pipeline metadata explicitly reports that the uploaded image is not used
+in scoring.
+
+## Repository structure
 
 ```text
 switch_query/
-  justputbasket/     JustPutBasket application package location
-  image_module/      Image processing, archive enrichment, and retrieval modules
-  tagging/           Image tagging and tag normalization tools
-  v1/                Early search pipeline
-  v2/                Tag-ranking and document-based search pipeline
-  v3/                Item-aware search pipeline
-
-tests/               Pipeline, CLI, tagging, and compatibility tests
+  image_module/   Image models, stores, ranking pipeline, and baseline adapters
+  tagging/        Dataset inventory, tagging, normalization, and evaluation
+  v1/             Early multimodal retrieval and generation experiment
+  v2/             Document-based retrieval and explainable tag ranking
+  v3/             Item-aware parsing, retrieval, ranking, storage, and CLIs
+tests/            Unit and CLI tests, primarily with fakes and temporary data
+docs/assets/      Small, reviewable documentation assets
 ```
 
-## Module Roles
+There is intentionally no `switch_query/justputbasket/` package in the current
+tree. Creating that application layer is future work.
 
-### JustPutBasket
+## Setup
 
-`switch_query/justputbasket/` is reserved for the JustPutBasket application
-layer: Reference Feed, Design Baskets, Basket Graphs, Pruning, Generation Runs,
-and the API/UI contracts that support that workflow.
-
-### Image Module
-
-`switch_query/image_module/` supports the Reference Feed and archive-based image
-retrieval path. It includes image/archive models, enrichment, retrieval helpers,
-and pipeline logic that can feed JustPutBasket.
-
-### Legacy Search Pipelines
-
-`switch_query/v1/`, `switch_query/v2/`, and `switch_query/v3/` are earlier
-retrieval experiments. They are not the current user-facing product direction.
-Use them as implementation references or migration sources when they help the
-JustPutBasket workflow.
-
-## Local Setup
-
-Python 3.11 or newer is required.
+Requirements: Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync
+git clone https://github.com/jongrionro-debug/JustPutBasket.git
+cd JustPutBasket
+uv sync --dev
 ```
 
-If you are not using `uv`, install the package in editable mode:
+The base installation includes `requests`, which is imported by the V1-V3
+provider adapters. Optional model/provider dependencies are installed only when
+needed:
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -e .
+uv sync --dev --extra baseline   # OpenAI Python client
+uv sync --dev --extra v1         # Pillow, PyTorch, Transformers
+uv sync --dev --extra local_vlm  # MLX-VLM plus local model dependencies
 ```
 
-Optional extras are available for provider-specific or local model workflows:
+`OPENAI_API_KEY` and `LUXIA_API_KEY` are read only by their corresponding
+provider-backed paths. Do not commit `.env` files. The local unit tests do not
+require real credentials.
+
+## Runnable commands
+
+These help commands exercise tracked CLI entry points without downloading a
+dataset or calling a paid provider:
 
 ```bash
-pip install -e ".[baseline]"
-pip install -e ".[local_vlm]"
-pip install -e ".[v1]"
+uv run python -m switch_query.tagging.preprocessing_cli --help
+uv run python -m switch_query.v1.cli --help
+uv run python -m switch_query.v2.cli --help
+uv run python -m switch_query.v3.cli --help
 ```
 
-## Running Tests
+The retrieval commands themselves require a locally prepared archive/index.
+Datasets and generated outputs are intentionally not committed as runtime
+dependencies.
 
-Run the full test suite:
+## Tests and current result
 
 ```bash
-uv run pytest
+uv run pytest -q
 ```
 
-Or run a specific pipeline area:
+Verification on 2026-07-29 with Python 3.13 produced:
 
-```bash
-uv run pytest tests/test_v3_*.py
-uv run pytest tests/test_image_module*.py
+```text
+180 passed, 1 skipped
 ```
 
-## Image Module Example
+The Fashionpedia tests pass explicit fixture mappings to isolate and verify the
+conversion logic. The default converter/CLI still expects
+`switch_query/v3/data/fashionpedia_category_map.json` and its companion
+attribute map, which are absent from the tracked repository. The skipped
+image-resize test requires the optional Pillow dependency; install `--extra v1`
+to run it.
 
-The image module can still be exercised directly while JustPutBasket is being
-connected around it:
+No lint or type-check configuration is currently committed. For visibility, an
+ad hoc check with
+`uv run --with mypy mypy switch_query --ignore-missing-imports` reports 136
+errors across 18 files. It is not presented as a passing project gate.
 
-```bash
-uv run python -m switch_query.image_module.cli_pipeline \
-  --query-text "bohemian summer white cotton dress mood board" \
-  --stage mood_board \
-  --parser-backend llm_with_fallback \
-  --final-top-k 10 \
-  --vlm-reranker-top-n 10 \
-  --output-format html \
-  --html-output-path data/cache/justputbasket_report.html
-```
+## Limitations
 
-## Terminology
+- No JustPutBasket application state or user-facing workflow is implemented.
+- Most tests verify deterministic logic with fakes; they do not validate paid
+  provider availability, output quality, rate limits, or current model support.
+- Real retrieval needs a local image archive and generated indexes that are not
+  distributed in this repository.
+- Dense/model-backed paths can require large optional downloads and compatible
+  hardware.
+- The Fashionpedia conversion path is incomplete until its mapping resources are
+  reviewed and committed as package data.
+- The repository has no verified runnable deployment or demo URL.
 
-Use JustPutBasket product terms when describing new behavior:
+## Relationship to `switch-query-study`
 
-- Original Query
-- Reference Feed
-- Reference Image
-- Design Basket
-- Basket Graph
-- Graph Node
-- Pruning
-- Generation Run
+[switch-query-study](https://github.com/jongrionro-debug/switch-query-study) is
+the archived predecessor containing the completed paper-based study. This active
+repository preserves its retrieval experiments as implementation evidence while
+shifting the product direction toward human-authored Reference Baskets. The old
+repository is not the deployment or application layer for this one.
 
-Avoid presenting the project as only a V1/V2/V3 recommendation or ranking
-pipeline. Those pieces are supporting modules for the Reference Basket product
-direction.
+## Next milestone
+
+First, restore and package the reviewed Fashionpedia mapping resources so the
+default converter is runnable without injected mappings. Then define the
+smallest JustPutBasket application slice: an Original Query session that exposes
+retrieved Reference Feed items and lets a user create named Design Baskets with
+explicit source-image provenance.
+Basket Graph construction, pruning, and generation should remain out of scope
+until that human-controlled evidence path is working and testable.

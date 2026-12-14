@@ -7,6 +7,7 @@ name = "justputbasket"
 version = "0.1.0"
 description = "Image-first design exploration prototype for JustPutBasket"
 requires-python = ">=3.11"
+dependencies = ["requests>=2.31"]
 
 [project.optional-dependencies]
 baseline = ["openai>=1.0"]
@@ -20,6 +21,9 @@ v1 = [
     "torch>=2.4",
     "transformers>=4.57.0",
 ]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

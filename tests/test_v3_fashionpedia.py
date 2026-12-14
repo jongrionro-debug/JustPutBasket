@@ -14,6 +14,17 @@ class FakeEncoder:
         return [[float(index), 1.0] for index, _path in enumerate(image_paths, start=1)]
 
 
+def _fashionpedia_mappings() -> tuple[dict[str, str], dict[str, dict[str, str]]]:
+    return (
+        {"dress": "dress", "shoe": "shoes"},
+        {
+            "red": {"field": "color", "value": "red"},
+            "leather": {"field": "material", "value": "leather"},
+            "striped": {"field": "pattern", "value": "striped"},
+        },
+    )
+
+
 def _write_fashionpedia_fixture(root: Path) -> None:
     (root / "images" / "train").mkdir(parents=True, exist_ok=True)
     (root / "images" / "val").mkdir(parents=True, exist_ok=True)
@@ -104,11 +115,14 @@ def test_convert_fashionpedia_to_v3_documents_writes_expected_documents_and_mani
     documents_path = tmp_path / "item_enriched_documents_full.jsonl"
     provenance_path = tmp_path / "provenance_manifest.jsonl"
     _write_fashionpedia_fixture(dataset_root)
+    category_map, attribute_map = _fashionpedia_mappings()
 
     result = convert_fashionpedia_to_v3_documents(
         dataset_root=str(dataset_root),
         output_path=str(documents_path),
         provenance_path=str(provenance_path),
+        category_map=category_map,
+        attribute_map=attribute_map,
     )
 
     documents = read_archive_documents_jsonl(str(documents_path))
@@ -149,11 +163,14 @@ def test_convert_fashionpedia_output_builds_v3_index(tmp_path: Path) -> None:
     provenance_path = tmp_path / "provenance_manifest.jsonl"
     index_path = tmp_path / "archive_index.json"
     _write_fashionpedia_fixture(dataset_root)
+    category_map, attribute_map = _fashionpedia_mappings()
 
     convert_fashionpedia_to_v3_documents(
         dataset_root=str(dataset_root),
         output_path=str(documents_path),
         provenance_path=str(provenance_path),
+        category_map=category_map,
+        attribute_map=attribute_map,
     )
     documents = read_archive_documents_jsonl(str(documents_path))
 
